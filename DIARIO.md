@@ -1,5 +1,51 @@
 # DIARIO — barberia-puerto-web
 
+## 27/10/2026 — Favicon con el logo real, título corto, y fallo de seguridad: .git expuesto en producción
+
+A petición de Oscar: logo de la barbería (emblema tijeras/navaja + corona de laurel, dorado
+sobre negro) como icono de la pestaña, en vez del emoji 💈 genérico. La foto original tenía
+fondo negro sólido (no transparente) — procesado con Python/Pillow (`max(R,G,B)` como canal
+alfa: el negro se vuelve transparente, el dorado se queda opaco) para que se vea limpio sobre
+cualquier fondo de pestaña. Guardado en `assets/favicon.png` (icono) y `assets/logo-completo.png`
+(con el nombre y "Raúl Giménez" debajo, para uso futuro) — el segundo fue pedido explícitamente
+por Oscar "por si lo necesitamos en el futuro", no se usa todavía en la web. También acortado el
+`<title>` de "La Barberia del Puerto — Raúl Giménez · Burriana" a solo **"Barbería del Puerto"**
+(Oscar: no hace falta su nombre ni la ciudad en la pestaña).
+
+**Hallazgo al desplegar — fallo de seguridad real, no causado hoy:** `wrangler.jsonc` tiene
+`"assets": { "directory": "." }` (sirve la raíz entera del proyecto como web pública), y sin un
+`.assetsignore`, Cloudflare Workers subía también `.git/` y `.wrangler/` como archivos públicos.
+Confirmado con `curl` que `labarberiadelpuerto.cuxy.app/.git/config` devolvía 200 con el contenido
+real del archivo — cualquiera podía reconstruir el historial completo de git del repo desde la
+web en producción. Ya estaba así desde el primer despliegue (no es un fallo introducido hoy).
+
+**Arreglado**: creado `.assetsignore` (mismo formato que `.gitignore`) excluyendo `.git`,
+`.wrangler`, `node_modules` y `DIARIO.md`; añadido `.wrangler/` también al `.gitignore` del repo
+(no debería haber estado sin ignorar). Verificado tras el redeploy: `.git/config` → 404, tanto en
+`labarberiadelpuerto.cuxy.app` como en `barberiadelpuerto.es` (el dominio propio de Raúl, que
+apunta al mismo Worker). El mismo problema se encontró y arregló a la vez en `peluqueria-mary-web`
+(mismo patrón de `wrangler.jsonc`) — ver su propio `DIARIO.md`. Comprobados también
+`cuxy-website` (Cloudflare Pages, no afectado) y `estetica-rebeccah-web`/`pimpam-web` (sirven
+desde `./dist`, tampoco afectados) — el patrón vulnerable era específico de los proyectos con
+`"directory": "."`.
+
+**Nota**: el repo de GitHub (`cuxycuxy/barberia-puerto-web`) es **público** — el historial de git
+sigue siendo accesible ahí igualmente, esto solo arregla la exposición vía la web en producción,
+no el repo en sí. Comprobado el historial completo (`git log --all --diff-filter=A --name-only`)
+buscando nombres de archivo tipo `.env`/`credential`/`service_account`/`token`/`secret`/`key`: no
+hay ninguno — es un sitio estático simple, nunca ha tenido backend ni credenciales. Riesgo real
+descartado, pero queda anotado por si en el futuro se añade algo sensible a este repo.
+
+## 26/08/2026 — Redirect www → apex
+
+Tras migrar a `barberiadelpuerto.es` (21/07), se había creado el registro DNS de `www` pero sin destino real: `www.barberiadelpuerto.es` daba error 522 (Cloudflare sin origen que responder). Quedó a medias porque esa sesión no se documentó.
+
+**Fix**: Page Rule en Cloudflare (`barberiadelpuerto.es` → Rules → Page Rules) — `www.barberiadelpuerto.es/*` → Forwarding URL 301 → `https://barberiadelpuerto.es/$1`. 1 de 3 Page Rules usadas.
+
+Verificado: `www.barberiadelpuerto.es` (http y https) → 301 → `https://barberiadelpuerto.es/` → 200.
+
+---
+
 ## 20/07/2026 — Dominio propio para Raúl: precio acordado, pendiente de compra y migración
 
 **Contexto**: la web vive en `labarberiadelpuerto.cuxy.app` (subdominio de Cuxy). Oscar le ofrece a Raúl la opción de tener su propio dominio (`barberiadelpuerto.es`, ~16€/año) para que, si la relación con Cuxy termina en algún momento, él conserve el dominio de su web y de su app.
