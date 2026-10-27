@@ -1,5 +1,15 @@
 # DIARIO — barberia-puerto-web
 
+## 26/08/2026 — Redirect www → apex
+
+Tras migrar a `barberiadelpuerto.es` (21/07), se había creado el registro DNS de `www` pero sin destino real: `www.barberiadelpuerto.es` daba error 522 (Cloudflare sin origen que responder). Quedó a medias porque esa sesión no se documentó.
+
+**Fix**: Page Rule en Cloudflare (`barberiadelpuerto.es` → Rules → Page Rules) — `www.barberiadelpuerto.es/*` → Forwarding URL 301 → `https://barberiadelpuerto.es/$1`. 1 de 3 Page Rules usadas.
+
+Verificado: `www.barberiadelpuerto.es` (http y https) → 301 → `https://barberiadelpuerto.es/` → 200.
+
+---
+
 ## 20/07/2026 — Dominio propio para Raúl: precio acordado, pendiente de compra y migración
 
 **Contexto**: la web vive en `labarberiadelpuerto.cuxy.app` (subdominio de Cuxy). Oscar le ofrece a Raúl la opción de tener su propio dominio (`barberiadelpuerto.es`, ~16€/año) para que, si la relación con Cuxy termina en algún momento, él conserve el dominio de su web y de su app.
