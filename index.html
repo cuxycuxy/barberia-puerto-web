@@ -501,6 +501,21 @@
   </div>
 </div>
 
+<!-- GESTIONAR CITA -->
+<div class="section" id="gestionar">
+  <div class="section-eyebrow">¿Ya tienes cita?</div>
+  <div class="section-title">Consulta o cancela tu cita</div>
+  <div class="section-rule"></div>
+  <div class="reserva-wrap">
+    <div class="form-group">
+      <label for="buscar-telefono">Tu teléfono</label>
+      <input type="tel" id="buscar-telefono" placeholder="El mismo que usaste al reservar" />
+      <button type="button" class="btn-reservar" id="btn-buscar" style="margin-top:12px;">Ver mi cita</button>
+    </div>
+    <div id="citas-resultado"></div>
+  </div>
+</div>
+
 <footer>
   <div class="footer-brand">La Barberia del Puerto</div>
   <p>Raúl Giménez · Burriana, Castelló · <a href="tel:+34657565135">657 565 135</a></p>
@@ -717,6 +732,241 @@
     }
     btn.textContent = "Confirmar cita";
   });
+
+  // ── GESTIONAR CITA (consultar / cancelar / cambiar) ──
+  function pad2(n) { return String(n).padStart(2, "0"); }
+
+  function renderCitaCard(c) {
+    const d = new Date(c.fecha + "T00:00:00");
+    const fechaBonita = `${d.getDate()} de ${MESES[d.getMonth()].toLowerCase()}`;
+    const card = document.createElement("div");
+    card.className = "info-card";
+    card.style.flexDirection = "column";
+    card.style.alignItems = "stretch";
+    card.style.gap = "14px";
+    card.style.marginTop = "16px";
+    card.innerHTML = `
+      <div>
+        <div class="info-card-label">Tu cita</div>
+        <div class="info-card-value">${fechaBonita} a las ${c.hora}${c.servicio_nombre ? " · " + c.servicio_nombre : ""}</div>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button type="button" class="slot-btn" data-accion="cambiar">Cambiar hora</button>
+        <button type="button" class="slot-btn" data-accion="cancelar" style="color:var(--error); border-color:var(--error);">Cancelar</button>
+      </div>
+      <div class="cambiar-wrap" style="display:none;"></div>
+    `;
+    card.querySelector('[data-accion="cancelar"]').addEventListener("click", () => cancelarCita(c.id, card));
+    card.querySelector('[data-accion="cambiar"]').addEventListener("click", () => abrirCambioHora(c, card));
+    return card;
+  }
+
+  function renderCitas(citas) {
+    const cont = document.getElementById("citas-resultado");
+    cont.innerHTML = "";
+    if (citas.length === 0) {
+      cont.innerHTML = '<p class="slots-vacio" style="margin-top:16px;">No hemos encontrado ninguna cita próxima con ese teléfono.</p>';
+      return;
+    }
+    citas.forEach(c => cont.appendChild(renderCitaCard(c)));
+  }
+
+  async function buscarCitas(telefono) {
+    const cont = document.getElementById("citas-resultado");
+    cont.innerHTML = '<p class="slots-loading">Buscando...</p>';
+    try {
+      const res  = await fetch(`${API}/citas-web/buscar?telefono=${encodeURIComponent(telefono)}`);
+      const data = await res.json();
+      renderCitas(data.citas || []);
+    } catch {
+      cont.innerHTML = '<p class="form-msg error" style="display:block;">Error al buscar. Llámanos al 657 565 135.</p>';
+    }
+  }
+
+  async function cancelarCita(id, card) {
+    if (!confirm("¿Seguro que quieres cancelar esta cita?")) return;
+    try {
+      const res = await fetch(`${API}/citas-web/${id}`, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        card.innerHTML = `<p class="form-msg ok" style="display:block;">${data.mensaje || "Cita cancelada."}</p>`;
+      } else {
+        alert(data.detail || "No se ha podido cancelar. Llámanos al 657 565 135.");
+      }
+    } catch {
+      alert("Error al conectar. Llámanos al 657 565 135.");
+    }
+  }
+
+  function abrirCambioHora(cita, card) {
+    const wrap = card.querySelector(".cambiar-wrap");
+    if (wrap.style.display === "block") { wrap.style.display = "none"; return; }
+    wrap.style.display = "block";
+    wrap.innerHTML = "";
+
+    const hoy = new Date();
+    hoy.setHours(0, 0, 0, 0);
+    let selYear  = hoy.getFullYear();
+    let selMonth = hoy.getMonth();
+    let selFecha = null;
+    let selHora  = null;
+
+    const calDiv = document.createElement("div");
+    calDiv.className = "cal-outer";
+    calDiv.style.marginTop = "12px";
+    const slotsDiv = document.createElement("div");
+    slotsDiv.style.marginTop = "12px";
+    slotsDiv.innerHTML = '<p class="slots-vacio">Selecciona una fecha.</p>';
+    const confirmBtn = document.createElement("button");
+    confirmBtn.type = "button";
+    confirmBtn.className = "btn-reservar";
+    confirmBtn.style.marginTop = "12px";
+    confirmBtn.textContent = "Confirmar cambio";
+    confirmBtn.disabled = true;
+
+    function renderCal() {
+      calDiv.innerHTML = `
+        <div class="cal-nav">
+          <button type="button" class="cal-nav-btn" data-nav="prev">&#8249;</button>
+          <span class="cal-title-text">${MESES[selMonth]} ${selYear}</span>
+          <button type="button" class="cal-nav-btn" data-nav="next">&#8250;</button>
+        </div>
+        <div class="cal-grid"></div>
+      `;
+      const grid = calDiv.querySelector(".cal-grid");
+      ["L","M","X","J","V","S","D"].forEach(dd => {
+        const el = document.createElement("div");
+        el.className = "cal-dow";
+        el.textContent = dd;
+        grid.appendChild(el);
+      });
+      const primerDia = new Date(selYear, selMonth, 1);
+      const startDow  = (primerDia.getDay() + 6) % 7;
+      for (let i = 0; i < startDow; i++) {
+        const el = document.createElement("div");
+        el.className = "cal-day empty";
+        grid.appendChild(el);
+      }
+      const diasEnMes = new Date(selYear, selMonth + 1, 0).getDate();
+      for (let dNum = 1; dNum <= diasEnMes; dNum++) {
+        const fecha    = new Date(selYear, selMonth, dNum);
+        const fechaStr = `${selYear}-${pad2(selMonth+1)}-${pad2(dNum)}`;
+        const isPasado  = fecha < hoy;
+        const isDomingo = fecha.getDay() === 0;
+        const isSel     = fechaStr === selFecha;
+        const el = document.createElement("div");
+        el.className = "cal-day";
+        if (isPasado || isDomingo) {
+          el.classList.add("disabled");
+        } else {
+          el.addEventListener("click", () => {
+            selFecha = fechaStr;
+            selHora  = null;
+            confirmBtn.disabled = true;
+            renderCal();
+            cargarSlotsCambio(fechaStr);
+          });
+        }
+        if (fecha.getTime() === hoy.getTime()) el.classList.add("today");
+        if (isSel) el.classList.add("selected");
+        el.textContent = dNum;
+        grid.appendChild(el);
+      }
+      calDiv.querySelector('[data-nav="prev"]').addEventListener("click", () => {
+        selMonth--; if (selMonth < 0) { selMonth = 11; selYear--; }
+        renderCal();
+      });
+      calDiv.querySelector('[data-nav="next"]').addEventListener("click", () => {
+        selMonth++; if (selMonth > 11) { selMonth = 0; selYear++; }
+        renderCal();
+      });
+    }
+
+    async function cargarSlotsCambio(fecha) {
+      slotsDiv.innerHTML = '<p class="slots-loading">Cargando horarios...</p>';
+      try {
+        const res  = await fetch(`${API}/disponibilidad?fecha=${fecha}`);
+        const data = await res.json();
+        const slots = data.slots_disponibles || [];
+        if (slots.length === 0) {
+          slotsDiv.innerHTML = '<p class="slots-vacio">No hay huecos disponibles para este día.</p>';
+          return;
+        }
+        slotsDiv.innerHTML = '<div class="slots-wrap"></div>';
+        const sw = slotsDiv.querySelector(".slots-wrap");
+        slots.forEach(hora => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "slot-btn";
+          btn.textContent = hora;
+          btn.addEventListener("click", () => {
+            sw.querySelectorAll(".slot-btn").forEach(b => b.classList.remove("activo"));
+            btn.classList.add("activo");
+            selHora = hora;
+            confirmBtn.disabled = false;
+          });
+          sw.appendChild(btn);
+        });
+      } catch {
+        slotsDiv.innerHTML = '<p class="slots-vacio">Error al cargar horarios.</p>';
+      }
+    }
+
+    confirmBtn.addEventListener("click", async () => {
+      if (!selFecha || !selHora) return;
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = "Guardando...";
+      try {
+        const res = await fetch(`${API}/citas-web/${cita.id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ fecha: selFecha, hora: selHora }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          card.innerHTML = `<p class="form-msg ok" style="display:block;">${data.mensaje || "Cita actualizada."}</p>`;
+        } else {
+          alert(data.detail || "No se ha podido cambiar la cita.");
+          confirmBtn.disabled = false;
+          confirmBtn.textContent = "Confirmar cambio";
+        }
+      } catch {
+        alert("Error al conectar. Llámanos al 657 565 135.");
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = "Confirmar cambio";
+      }
+    });
+
+    renderCal();
+    wrap.appendChild(calDiv);
+    wrap.appendChild(slotsDiv);
+    wrap.appendChild(confirmBtn);
+  }
+
+  document.getElementById("btn-buscar").addEventListener("click", () => {
+    const tel = document.getElementById("buscar-telefono").value.trim();
+    if (!tel) return;
+    buscarCitas(tel);
+  });
+
+  // Enlace directo desde el recordatorio de WhatsApp: barberiadelpuerto.es/?cita=ID
+  (function cargarCitaDesdeEnlace() {
+    const params = new URLSearchParams(window.location.search);
+    const citaId = params.get("cita");
+    if (!citaId) return;
+    const cont = document.getElementById("citas-resultado");
+    cont.innerHTML = '<p class="slots-loading">Cargando tu cita...</p>';
+    document.getElementById("gestionar").scrollIntoView();
+    fetch(`${API}/citas-web/${citaId}`)
+      .then(res => { if (!res.ok) throw new Error(); return res.json(); })
+      .then(cita => {
+        cont.innerHTML = "";
+        cont.appendChild(renderCitaCard(cita));
+      })
+      .catch(() => {
+        cont.innerHTML = '<p class="slots-vacio">No hemos encontrado esa cita. Puede que ya haya pasado o se haya cancelado.</p>';
+      });
+  })();
 
   // ── INIT ──
   initCalendar();
