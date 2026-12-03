@@ -98,3 +98,10 @@ Web pública de reservas para La Barberia del Puerto (Raúl Giménez, Burriana).
 
 **Pendiente:**
 - Fotos reales del local cuando Raúl las proporcione
+
+## 03/12/2026 — Diseño de autogestión de citas (cancelar/cambiar), pendiente de Raúl
+
+Nuevo apartado previsto ("Consulta o cancela tu cita", por teléfono sin contraseña) para que los
+clientes cancelen o cambien su cita sin llamar a Raúl. Diseño completo, decisiones y el mensaje
+preparado para Raúl están documentados en `barberia-puerto-api/DIARIO.md` (03/12/2026) para no
+duplicarlo aquí — nada construido todavía, a la espera de su opinión.
