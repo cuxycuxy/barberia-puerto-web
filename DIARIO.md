@@ -105,3 +105,16 @@ Nuevo apartado previsto ("Consulta o cancela tu cita", por teléfono sin contras
 clientes cancelen o cambien su cita sin llamar a Raúl. Diseño completo, decisiones y el mensaje
 preparado para Raúl están documentados en `barberia-puerto-api/DIARIO.md` (03/12/2026) para no
 duplicarlo aquí — nada construido todavía, a la espera de su opinión.
+
+## 04/12/2026 — Construido y desplegado: apartado "Consulta o cancela tu cita"
+
+Raúl dio el visto bueno. Nueva sección en `index.html`, bajo el formulario de reserva: el cliente
+escribe su teléfono, ve su próxima cita y puede cancelarla o cambiarla de hora (reutiliza el mismo
+calendario/slots del formulario de reserva, construido ahora como funciones reutilizables en vez de
+depender de los ids fijos del formulario original). También soporta `?cita=ID` en la URL para abrir
+una cita concreta directamente, sin pedir el teléfono — pensado para el enlace que irá en el
+recordatorio de WhatsApp en cuanto Oscar tenga la plantilla nueva aprobada por Meta (ver
+`barberia-puerto-api/DIARIO.md`, 04/12/2026, para el detalle técnico completo del backend).
+
+Desplegado con `wrangler deploy` y verificado en `barberiadelpuerto.es` (sección visible en
+producción).
